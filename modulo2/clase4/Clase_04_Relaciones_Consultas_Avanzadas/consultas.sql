@@ -44,3 +44,19 @@ JOIN productos AS p ON p.id = v.producto_id
 WHERE p.id = 1
 ORDER BY v.id;
 
+-- validacion de los constrains
+INSERT INTO ventas(producto_id, cantidad, precio_unitario, creada_en)
+VALUES (999999, 1, 50.00, NOW());
+-- Error: 
+-- inserción o actualización en la tabla «ventas» viola la llave foránea «ventas_producto_id_fkey»
+-- DETAIL: La llave (producto_id)=(999999) no está presente en la tabla «productos».
+
+-- Consulta de error
+SELECT conname, pg_get_constraintdef(oid) AS definicion
+FROM pg_constraint
+WHERE conrelid = 'ventas'::regclass() AND contype = 'f';
+
+-- Consulta taller:
+SELECT conname, pg_get_constraintdef(oid) AS definicion
+FROM pg_constraint
+WHERE conrelid = 'ventas'::regclass AND contype = 'f';
