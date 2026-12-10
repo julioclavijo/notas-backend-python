@@ -46,3 +46,40 @@ def _cabe_en_horario(inicio: datetime, fin: datetime, apertura: time, cierre: ti
     if local_inicio.date() != local_fin.date():
         return False
     return apertura <= local_inicio.time() and local_fin.time() <= cierre
+
+def actualizar(uow: UnidadTrabajo, id_: int, cambios: dict) -> Espacio:
+    with uow() as datos:
+        espacio = datos.espacio(id_, bloquear=True)
+        if espacio is None:
+            raise NoEncontrado("Espacio no disponible")
+        if not espacio.activo:
+            raise Conflicto("Espacio inactivo")
+
+        nuevo = replace(espacio, **cambios)
+
+        if nuevo.hora_apertura >= nuevo.hora_cierre:
+            raise Conflicto("La hora de apertura debe ser anterior a la de cierre")
+
+        activas = datos.reservas_activas(espacio.id)
+
+        if _ocupacion_maxima(activas) > nuevo.cupo:
+            raise Conflicto("El cupo queda por debajo de las reservas activas")
+
+        fuera_de_horario = any(
+            not _cabe_en_horario(reserva.inicio, reserva.fin, nuevo.hora_apertura, nuevo.hora_cierre)
+            for reserva in activas
+        )
+
+        if fuera_de_horario:
+            raise Conflicto("Hay reservas activas fuera del nuevo horario")
+
+        return datos.guardar_espacio(nuevo)
+
+
+def desactivar(uow: UnidadTrabajo, id_: int) -> None:
+    with uow() as datos:
+        espacio = datos.espacio(id_, bloquear=True)
+        if espacio is None:
+            raise NoEncontrado("Espacio no disponible")
+        if espacio.activo:
+            datos.guardar_espacio(replace(espacio, activo=False))
